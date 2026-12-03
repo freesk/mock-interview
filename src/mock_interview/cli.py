@@ -32,11 +32,8 @@ from .config import ConfigError, Settings, cache_dir, config_path, load_settings
 from .script import Question, parse_script, select_questions, vocab_from
 from .stt import DEFAULT_VOCAB, Transcriber, default_whisper_model, fix_terms
 from .transcript import Entry, Transcript
-from .tts import ORPHEUS_VOICES, OrpheusTTS, SayTTS, Speaker, TTSUnavailable
+from .tts import ORPHEUS_VOICES, OrpheusTTS, Speaker, TTSUnavailable
 from .ui import C_BOLD, C_CYAN, C_DIM, C_OFF, C_RED, C_YEL, fmt_duration
-
-DEFAULT_ORPHEUS_VOICE = "leo"
-
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mock-interview", description=__doc__,
@@ -47,10 +44,7 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     ap.add_argument("--shuffle", action="store_true", help="ask in random order")
     ap.add_argument("--limit", type=int, help="ask at most N questions")
     ap.add_argument("--voice", default=settings.voice,
-                    help=f"Orpheus voice: {', '.join(ORPHEUS_VOICES)} (default {settings.voice}). "
-                         "With --tts say, a macOS voice name")
-    ap.add_argument("--tts", choices=["orpheus", "say"], default=settings.tts,
-                    help=f"voice engine (default {settings.tts})")
+                    help=f"Orpheus voice: {', '.join(ORPHEUS_VOICES)} (default {settings.voice})")
     ap.add_argument("--model", default=settings.model, help=f"LM Studio model id (default {settings.model})")
     ap.add_argument("--url", default=settings.url, help=f"LM Studio server (default {settings.url})")
     whisper = settings.whisper or default_whisper_model()
@@ -82,17 +76,13 @@ def default_out(script: Path, now: datetime | None = None) -> Path:
     return script.parent / "mock_sessions" / f"{script.stem}_{now:%Y-%m-%d_%H%M}.md"
 
 
-def make_tts(args) -> tuple[object, str, str]:
-    """Return (engine, cache tag, voice label for the transcript)."""
-    if args.tts == "orpheus":
-        if args.voice not in ORPHEUS_VOICES:
-            sys.exit(f"Unknown Orpheus voice '{args.voice}'. Choose one of: {', '.join(ORPHEUS_VOICES)}")
-        hint = " or ".join(str(p) for p in token_paths())
-        tts = OrpheusTTS(args.url, args.model, args.voice, read_token(), token_hint=hint)
-        return tts, f"orpheus|{args.model}|{args.voice}", args.voice
-    # The Orpheus default voice isn't a macOS voice; let `say` use the system voice.
-    voice = None if args.voice == DEFAULT_ORPHEUS_VOICE else args.voice
-    return SayTTS(voice), f"say|{args.voice}", "macOS say"
+def make_tts(args) -> tuple[OrpheusTTS, str]:
+    """Return (engine, cache tag)."""
+    if args.voice not in ORPHEUS_VOICES:
+        sys.exit(f"Unknown Orpheus voice '{args.voice}'. Choose one of: {', '.join(ORPHEUS_VOICES)}")
+    hint = " or ".join(str(p) for p in token_paths())
+    tts = OrpheusTTS(args.url, args.model, args.voice, read_token(), token_hint=hint)
+    return tts, f"orpheus|{args.model}|{args.voice}"
 
 
 def load_questions(args) -> list[Question]:
@@ -141,7 +131,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     questions = load_questions(args)
-    tts, tag, voice_label = make_tts(args)
+    tts, tag = make_tts(args)
     try:
         tts.check()
     except TTSUnavailable as e:
@@ -168,7 +158,7 @@ def main(argv: list[str] | None = None) -> None:
 
     out = args.out or default_out(args.script)
     audio_dir = out.with_suffix("")
-    transcript = Transcript(out, args.script, voice_label, not args.no_reference)
+    transcript = Transcript(out, args.script, args.voice, not args.no_reference)
 
     print(f"\n{C_BOLD}Mock interview: {len(questions)} questions{C_OFF}")
     print(f"{C_DIM}After each question, answer out loud. Press Enter when you're done.")

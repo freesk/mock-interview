@@ -7,9 +7,6 @@
 # Orpheus voice: tara, leah, jess, leo, dan, mia, zac, zoe.
 # voice = "leo"
 
-# Voice engine: "orpheus" (LM Studio) or "say" (built-in macOS voice).
-# tts = "orpheus"
-
 # LM Studio model id and server address.
 # model = "orpheus-3b-0.1-ft"
 # url = "http://localhost:1234"

@@ -1,4 +1,4 @@
-"""Text to speech: Orpheus via LM Studio (decoded with SNAC), or the macOS `say` voice.
+"""Text to speech: Orpheus via LM Studio, decoded with SNAC.
 
 Generated audio is cached on disk, so repeat runs of the same script start
 right away.
@@ -110,8 +110,7 @@ class OrpheusTTS:
         except urllib.error.URLError as e:
             raise TTSUnavailable(
                 f"Can't reach LM Studio at {self.base_url}: {e.reason}\n"
-                "Start the server in LM Studio (Developer tab) or run:  lms server start\n"
-                "Or use the built-in macOS voice:  --tts say"
+                "Start the server in LM Studio (Developer tab) or run:  lms server start"
             ) from e
 
     def prompt(self, text: str) -> str:
@@ -177,23 +176,6 @@ class OrpheusTTS:
             if not pieces:
                 raise RuntimeError(f"Orpheus returned no audio for: {text[:60]}")
             write_wav(out, np.concatenate(pieces), SAMPLE_RATE)
-
-
-class SayTTS:
-    """Fallback: the built-in macOS voice."""
-
-    def __init__(self, voice: str | None):
-        self.voice = voice
-
-    def check(self) -> None:
-        pass
-
-    def synthesize(self, text: str, out: Path) -> None:
-        aiff = out.with_suffix(".aiff")
-        cmd = ["say", "-o", str(aiff)] + (["-v", self.voice] if self.voice else []) + [text]
-        subprocess.run(cmd, check=True)
-        subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{SAMPLE_RATE}", str(aiff), str(out)], check=True)
-        aiff.unlink(missing_ok=True)
 
 
 class Speaker:

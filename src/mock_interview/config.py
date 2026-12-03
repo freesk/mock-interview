@@ -12,7 +12,6 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 APP = "mock-interview"
-TTS_ENGINES = ("orpheus", "say")
 
 
 class ConfigError(Exception):
@@ -59,7 +58,6 @@ def read_token() -> str | None:
 class Settings:
     name: str | None = None              # candidate's name, used by --intro
     voice: str = "leo"
-    tts: str = "orpheus"
     model: str = "orpheus-3b-0.1-ft"
     url: str = "http://localhost:1234"
     whisper: str | None = None           # None: pick the default Whisper model
@@ -77,8 +75,6 @@ def _check_types(data: dict, path: Path) -> None:
                 raise ConfigError(f"{path}: 'vocab' must be a list of strings")
         elif not isinstance(value, str):
             raise ConfigError(f"{path}: '{key}' must be a string")
-    if "tts" in data and data["tts"] not in TTS_ENGINES:
-        raise ConfigError(f"{path}: 'tts' must be one of: {', '.join(TTS_ENGINES)}")
 
 
 def load_settings(path: Path | None = None) -> Settings:

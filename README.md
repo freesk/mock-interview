@@ -4,7 +4,7 @@ A spoken mock interview in the terminal. The tool reads each question aloud, rec
 
 Everything runs locally on a Mac with Apple Silicon:
 
-- **Voice:** Orpheus 3B running in LM Studio. The built-in macOS `say` voice is available as a fallback.
+- **Voice:** Orpheus 3B running in LM Studio.
 - **Speech to text:** Whisper large-v3-turbo through MLX.
 
 ## Setup
@@ -32,7 +32,6 @@ mock-interview examples/sample_interview.md
 mock-interview script.md --only 5,9-11 --voice dan
 mock-interview script.md --shuffle --limit 8 --intro
 mock-interview script.md --prepare      # generate all the audio up front, then exit
-mock-interview script.md --tts say      # no LM Studio needed
 ```
 
 `python -m mock_interview` works as well.
@@ -77,8 +76,7 @@ Answer out loud after each question. Your words show up in the terminal, and in 
 | `--only 1,5,9-11` | all | Ask only these question numbers |
 | `--shuffle` | off | Ask the questions in random order |
 | `--limit N` | all | Ask at most N questions (applied after `--shuffle`) |
-| `--voice NAME` | `leo` | Orpheus voice: tara, leah, jess, leo, dan, mia, zac, zoe. With `--tts say`, a macOS voice name |
-| `--tts orpheus\|say` | `orpheus` | Voice engine. `say` is the built-in macOS voice and needs no LM Studio |
+| `--voice NAME` | `leo` | Orpheus voice: tara, leah, jess, leo, dan, mia, zac, zoe |
 | `--intro` | off | Add a spoken greeting at the start and a closing at the end |
 | `--name NAME` | none | Your name, used in the `--intro` greeting |
 | `--prepare` | off | Generate the audio for every question, then exit |
@@ -128,7 +126,7 @@ Generated question audio is cached in `~/.cache/mock-interview/`, keyed by the q
 
 - **"The microphone recorded silence":** the terminal app doesn't have microphone access, or the wrong input device is selected in System Settings > Sound.
 - **"LM Studio rejected the request: an API token is required":** set `LM_API_TOKEN` or create the token file (see Setup).
-- **Can't reach LM Studio, or the model isn't loaded:** start the server and run `lms load orpheus-3b-0.1-ft`. To skip LM Studio entirely, use `--tts say`.
+- **Can't reach LM Studio, or the model isn't loaded:** start the server and run `lms load orpheus-3b-0.1-ft`.
 - **Names or tech terms are spelled wrong:** Whisper is given a list of terms to expect: a built-in list of common tech terms, plus `vocab` from the config file, plus any `--vocab` files, plus CamelCase words found in the questions. Add the missing terms to `vocab`. Common misspellings that still get through are corrected by `FIXUPS` in `src/mock_interview/stt.py`.
 
 ## Development
@@ -146,7 +144,7 @@ The tests cover script parsing, Whisper output cleanup, the pause detection that
 |------|--------------|
 | `src/mock_interview/cli.py` | Command-line options and the interview loop |
 | `src/mock_interview/script.py` | Parsing question scripts, `--only`, Whisper vocabulary |
-| `src/mock_interview/tts.py` | Orpheus (LM Studio + SNAC) and `say` voices, audio cache |
+| `src/mock_interview/tts.py` | Orpheus voice (LM Studio + SNAC), audio cache |
 | `src/mock_interview/stt.py` | Whisper transcription and cleanup of its output |
 | `src/mock_interview/recorder.py` | Microphone recording with live transcription, key handling |
 | `src/mock_interview/audio.py` | WAV writing, noise floor, pause detection |

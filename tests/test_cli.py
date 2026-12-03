@@ -1,4 +1,4 @@
-"""CLI wiring, with the voice engine faked so no LM Studio, `say` or microphone is needed."""
+"""CLI wiring, with the voice engine faked so no LM Studio or microphone is needed."""
 
 from __future__ import annotations
 
@@ -39,7 +39,6 @@ class FakeTTS:
 def fake_tts(monkeypatch):
     FakeTTS.made = []
     monkeypatch.setattr(cli, "OrpheusTTS", FakeTTS)
-    monkeypatch.setattr(cli, "SayTTS", FakeTTS)
     return FakeTTS
 
 
@@ -57,8 +56,8 @@ def test_default_out(tmp_path):
 
 
 def test_parser_uses_settings_as_defaults():
-    args = cli.build_parser(Settings(voice="dan", tts="say", name="Sam", whisper="w")).parse_args(["s.md"])
-    assert (args.voice, args.tts, args.name, args.whisper) == ("dan", "say", "Sam", "w")
+    args = cli.build_parser(Settings(voice="dan", name="Sam", whisper="w")).parse_args(["s.md"])
+    assert (args.voice, args.name, args.whisper) == ("dan", "Sam", "w")
 
 
 def test_prepare_generates_all_lines(script, fake_tts, capsys):
@@ -82,21 +81,15 @@ def test_unknown_orpheus_voice(script, fake_tts):
         cli.main([str(script), "--prepare", "--voice", "bob"])
 
 
-def test_say_engine_takes_any_voice(script, fake_tts):
-    cli.main([str(script), "--prepare", "--tts", "say", "--voice", "Samantha"])
-    assert len(fake_tts.made) == 3
-
-
-def test_make_tts_say_default_voice_uses_system_voice():
-    args = cli.build_parser(Settings()).parse_args(["s.md", "--tts", "say"])
-    engine, tag, label = cli.make_tts(args)
-    assert engine.voice is None and tag == "say|leo" and label == "macOS say"
+def test_no_tts_option():
+    with pytest.raises(SystemExit):
+        cli.build_parser(Settings()).parse_args(["s.md", "--tts", "say"])
 
 
 def test_make_tts_orpheus_tag():
     args = cli.build_parser(Settings()).parse_args(["s.md"])
-    engine, tag, label = cli.make_tts(args)
-    assert tag == "orpheus|orpheus-3b-0.1-ft|leo" and label == "leo"
+    engine, tag = cli.make_tts(args)
+    assert tag == "orpheus|orpheus-3b-0.1-ft|leo" and engine.voice == "leo"
 
 
 @pytest.mark.parametrize("argv, needle", [

@@ -18,9 +18,9 @@ def test_defaults_without_config_file():
 
 
 def test_config_file_values():
-    write_config('name = "Sam"\nvoice = "dan"\ntts = "say"\nvocab = ["Acme", "Widgetron"]\n')
+    write_config('name = "Sam"\nvoice = "dan"\nvocab = ["Acme", "Widgetron"]\n')
     s = load_settings()
-    assert (s.name, s.voice, s.tts, s.vocab) == ("Sam", "dan", "say", ["Acme", "Widgetron"])
+    assert (s.name, s.voice, s.vocab) == ("Sam", "dan", ["Acme", "Widgetron"])
     assert s.model == "orpheus-3b-0.1-ft"
 
 
@@ -44,7 +44,7 @@ def test_config_path_env(tmp_path, monkeypatch):
     ('vocab = "Acme"\n', "list of strings"),
     ("vocab = [1, 2]\n", "list of strings"),
     ("voice = 3\n", "must be a string"),
-    ('tts = "espeak"\n', "must be one of"),
+    ('tts = "say"\n', "unknown setting"),
     ("name = \n", "config.toml"),
 ])
 def test_bad_config(text, needle):
