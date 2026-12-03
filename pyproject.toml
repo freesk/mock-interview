@@ -1,5 +1,5 @@
 [project]
-name = "llm-mock-interview"
+name = "mock-interview"
 version = "0.2.0"
 description = "Spoken mock interviews in the terminal: Orpheus TTS via LM Studio, on-device Whisper (MLX) speech recognition"
 readme = "README.md"

@@ -1,4 +1,4 @@
-# llm-mock-interview
+# mock-interview
 
 A spoken mock interview in the terminal. The tool reads each question aloud, records your spoken answer, turns it into text, and writes everything to a Markdown transcript as you go.
 
@@ -28,6 +28,12 @@ To have a `mock-interview` command available from any folder, install it as a to
 
 ```sh
 uv tool install --editable .
+```
+
+Because the install is editable, changes to the code take effect on the next run. After changing `pyproject.toml` (dependencies, the command name), reinstall it. Running the install command again without a flag does nothing, because the tool is already installed:
+
+```sh
+uv tool install --editable . --reinstall-package mock-interview
 ```
 
 Otherwise, run it from this folder with `uv run mock-interview …`.
