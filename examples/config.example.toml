@@ -11,9 +11,6 @@
 # model = "orpheus-3b-0.1-ft"
 # url = "http://localhost:1234"
 
-# Whisper model, as a local path or a Hugging Face repo.
-# whisper = "mlx-community/whisper-large-v3-turbo"
-
 # Extra terms Whisper should expect: company and product names, people,
 # jargon from your field. Added to the built-in list of tech terms.
 # vocab = ["Acme Corp", "Widgetron", "Kafka Streams"]

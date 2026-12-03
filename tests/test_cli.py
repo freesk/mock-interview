@@ -56,8 +56,13 @@ def test_default_out(tmp_path):
 
 
 def test_parser_uses_settings_as_defaults():
-    args = cli.build_parser(Settings(voice="dan", name="Sam", whisper="w")).parse_args(["s.md"])
-    assert (args.voice, args.name, args.whisper) == ("dan", "Sam", "w")
+    args = cli.build_parser(Settings(voice="dan", name="Sam")).parse_args(["s.md"])
+    assert (args.voice, args.name) == ("dan", "Sam")
+
+
+def test_no_whisper_option():
+    with pytest.raises(SystemExit):
+        cli.build_parser(Settings()).parse_args(["s.md", "--whisper", "tiny"])
 
 
 def test_prepare_generates_all_lines(script, fake_tts, capsys):
@@ -136,6 +141,13 @@ def test_missing_vocab_file(tmp_path):
         cli.base_vocab(args, Settings())
 
 
+def install_whisper(models_dir: Path) -> Path:
+    path = models_dir / "mlx-community" / "whisper-large-v3-turbo"
+    path.mkdir(parents=True)
+    (path / "weights.safetensors").write_bytes(b"")
+    return path
+
+
 def test_transcribe_mode(tmp_path, monkeypatch, capsys):
     seen = []
 
@@ -147,7 +159,20 @@ def test_transcribe_mode(tmp_path, monkeypatch, capsys):
             return f"heard poster SQL in {Path(wav).name}"
 
     monkeypatch.setattr(cli, "Transcriber", FakeTranscriber)
-    cli.main(["--transcribe", "a.wav", "b.wav", "--whisper", "tiny"])
+    whisper = install_whisper(Path.home() / ".lmstudio" / "models")
+    cli.main(["--transcribe", "a.wav", "b.wav"])
     out = capsys.readouterr().out
     assert "heard PostgreSQL in a.wav" in out and "heard PostgreSQL in b.wav" in out
-    assert seen == [("tiny", len(DEFAULT_VOCAB))]
+    assert seen == [(whisper, len(DEFAULT_VOCAB))]
+
+
+def test_missing_whisper_stops_with_download_command(script, fake_tts):
+    with pytest.raises(SystemExit, match="lms get https://huggingface.co/mlx-community/whisper-large-v3-turbo"):
+        cli.main(["--transcribe", "a.wav"])
+    with pytest.raises(SystemExit, match="Whisper isn't in LM Studio's models folder"):
+        cli.main([str(script)])
+
+
+def test_prepare_does_not_need_whisper(script, fake_tts):
+    cli.main([str(script), "--prepare"])
+    assert len(fake_tts.made) == 3

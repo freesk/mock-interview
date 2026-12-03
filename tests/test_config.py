@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from mock_interview import config
@@ -45,6 +48,7 @@ def test_config_path_env(tmp_path, monkeypatch):
     ("vocab = [1, 2]\n", "list of strings"),
     ("voice = 3\n", "must be a string"),
     ('tts = "say"\n', "unknown setting"),
+    ('whisper = "x"\n', "unknown setting"),
     ("name = \n", "config.toml"),
 ])
 def test_bad_config(text, needle):
@@ -85,3 +89,38 @@ def test_read_vocab_file(tmp_path):
     p = tmp_path / "v.txt"
     p.write_text("# my terms\nAcme Corp\n\n  Widgetron  \n")
     assert read_vocab_file(p) == ["Acme Corp", "Widgetron"]
+
+
+def test_lmstudio_models_dir_default():
+    assert config.lmstudio_models_dir() == Path.home() / ".lmstudio" / "models"
+
+
+def test_lmstudio_models_dir_from_settings(tmp_path):
+    home = Path.home() / ".lmstudio"
+    home.mkdir(parents=True)
+    (home / "settings.json").write_text(json.dumps({"downloadsFolder": str(tmp_path / "big-disk")}))
+    assert config.lmstudio_models_dir() == tmp_path / "big-disk"
+
+
+def test_lmstudio_settings_without_downloads_folder():
+    home = Path.home() / ".lmstudio"
+    home.mkdir(parents=True)
+    (home / "settings.json").write_text('{"language": "en"}')
+    assert config.lmstudio_models_dir() == home / "models"
+
+
+def test_lmstudio_home_pointer(tmp_path):
+    moved = tmp_path / "elsewhere"
+    moved.mkdir()
+    Path.home().mkdir(parents=True)
+    (Path.home() / ".lmstudio-home-pointer").write_text(f"{moved}\n")
+    assert config.lmstudio_home() == moved
+    assert config.lmstudio_models_dir() == moved / "models"
+
+
+def test_lmstudio_bad_settings():
+    home = Path.home() / ".lmstudio"
+    home.mkdir(parents=True)
+    (home / "settings.json").write_text("{not json")
+    with pytest.raises(ConfigError, match="LM Studio settings"):
+        config.lmstudio_models_dir()

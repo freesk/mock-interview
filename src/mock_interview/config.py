@@ -6,6 +6,7 @@ variables, ``~/.config/mock-interview/config.toml``, then built-in defaults.
 
 from __future__ import annotations
 
+import json
 import os
 import tomllib
 from dataclasses import dataclass, field, fields
@@ -37,6 +38,30 @@ def cache_dir() -> Path:
     return (Path(base) if base else Path.home() / ".cache") / APP
 
 
+def lmstudio_home() -> Path:
+    """LM Studio's home folder, following its own pointer file if it was moved."""
+    pointer = Path.home() / ".lmstudio-home-pointer"
+    if pointer.is_file():
+        target = pointer.read_text(encoding="utf-8").strip()
+        if target:
+            return Path(target).expanduser()
+    return Path.home() / ".lmstudio"
+
+
+def lmstudio_models_dir() -> Path:
+    """The folder LM Studio downloads models into (its "downloadsFolder" setting)."""
+    home = lmstudio_home()
+    settings = home / "settings.json"
+    if settings.is_file():
+        try:
+            folder = json.loads(settings.read_text(encoding="utf-8")).get("downloadsFolder")
+        except json.JSONDecodeError as e:
+            raise ConfigError(f"Can't read LM Studio settings {settings}: {e}") from e
+        if isinstance(folder, str) and folder:
+            return Path(folder).expanduser()
+    return home / "models"
+
+
 def token_paths() -> list[Path]:
     """Files checked for the LM Studio API token, first match wins."""
     return [config_dir() / "lmstudio_token", Path.cwd() / ".lmstudio_token"]
@@ -60,7 +85,6 @@ class Settings:
     voice: str = "leo"
     model: str = "orpheus-3b-0.1-ft"
     url: str = "http://localhost:1234"
-    whisper: str | None = None           # None: pick the default Whisper model
     vocab: list[str] = field(default_factory=list)  # extra terms for Whisper
 
 

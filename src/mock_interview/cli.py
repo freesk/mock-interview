@@ -30,10 +30,11 @@ from pathlib import Path
 from . import __version__
 from .config import ConfigError, Settings, cache_dir, config_path, load_settings, read_token, read_vocab_file, token_paths
 from .script import Question, parse_script, select_questions, vocab_from
-from .stt import DEFAULT_VOCAB, Transcriber, default_whisper_model, fix_terms
+from .stt import DEFAULT_VOCAB, Transcriber, WhisperMissing, fix_terms, whisper_model_path
 from .transcript import Entry, Transcript
 from .tts import ORPHEUS_VOICES, OrpheusTTS, Speaker, TTSUnavailable
 from .ui import C_BOLD, C_CYAN, C_DIM, C_OFF, C_RED, C_YEL, fmt_duration
+
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mock-interview", description=__doc__,
@@ -47,8 +48,6 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
                     help=f"Orpheus voice: {', '.join(ORPHEUS_VOICES)} (default {settings.voice})")
     ap.add_argument("--model", default=settings.model, help=f"LM Studio model id (default {settings.model})")
     ap.add_argument("--url", default=settings.url, help=f"LM Studio server (default {settings.url})")
-    whisper = settings.whisper or default_whisper_model()
-    ap.add_argument("--whisper", default=whisper, help=f"Whisper model, local path or HF repo (default {whisper})")
     ap.add_argument("--vocab", type=Path, action="append", default=[], metavar="FILE",
                     help="extra terms for Whisper, one per line (repeatable)")
     ap.add_argument("--name", default=settings.name, help="your name, used in the --intro greeting")
@@ -110,8 +109,15 @@ def base_vocab(args, settings: Settings) -> list[str]:
     return list(dict.fromkeys(terms))  # drop duplicates, keep order
 
 
+def find_whisper() -> Path:
+    try:
+        return whisper_model_path()
+    except (WhisperMissing, ConfigError) as e:
+        sys.exit(f"{C_RED}{e}{C_OFF}")
+
+
 def run_transcribe(args, vocab: list[str]) -> None:
-    tr = Transcriber(args.whisper, vocab)
+    tr = Transcriber(find_whisper(), vocab)
     for wav in [args.script, *args.files]:
         t0 = time.time()
         text = fix_terms(tr.transcribe(wav))
@@ -131,6 +137,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     questions = load_questions(args)
+    whisper = None if args.prepare else find_whisper()
     tts, tag = make_tts(args)
     try:
         tts.check()
@@ -152,8 +159,8 @@ def main(argv: list[str] | None = None) -> None:
     for text in lines:  # generate in order, in the background, while the interview runs
         speaker.prefetch(text)
 
-    transcriber = Transcriber(args.whisper, vocab_from(questions, vocab))
-    print(f"{C_DIM}Loading Whisper (the first run downloads about 1.6 GB)…{C_OFF}")
+    transcriber = Transcriber(whisper, vocab_from(questions, vocab))
+    print(f"{C_DIM}Loading Whisper…{C_OFF}")
     transcriber.warm_up()
 
     out = args.out or default_out(args.script)

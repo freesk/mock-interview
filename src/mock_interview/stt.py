@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from .audio import REC_RATE
+from .config import lmstudio_models_dir
 
 # Tech terms Whisper is told to expect. Add your own (company names, products,
 # people) with `vocab = [...]` in the config file or with --vocab FILE.
@@ -20,16 +21,22 @@ DEFAULT_VOCAB = [
     "elastic pool", "rowversion", "Query Store", "Bull Board", "Redis Streams", "server-sent events", "Bicep",
 ]
 
-HF_WHISPER = "mlx-community/whisper-large-v3-turbo"
-# LM Studio can't run Whisper itself, but if it downloaded this model the files
-# are the same, so use that copy instead of downloading another 1.6 GB.
-LMSTUDIO_WHISPER = Path.home() / ".lmstudio/models" / HF_WHISPER
+# Downloaded through LM Studio, like the Orpheus voice. LM Studio can't run
+# Whisper itself; MLX loads the files straight from LM Studio's models folder.
+WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo"
+WHISPER_DOWNLOAD = f"lms get https://huggingface.co/{WHISPER_MODEL}"
 
 
-def default_whisper_model() -> str:
-    if (LMSTUDIO_WHISPER / "weights.safetensors").exists():
-        return str(LMSTUDIO_WHISPER)
-    return HF_WHISPER
+class WhisperMissing(Exception):
+    """The Whisper model isn't in LM Studio's models folder."""
+
+
+def whisper_model_path() -> Path:
+    path = lmstudio_models_dir() / WHISPER_MODEL
+    if not (path / "weights.safetensors").is_file():
+        raise WhisperMissing(f"Whisper isn't in LM Studio's models folder: {path}\n"
+                             f"Download it with:  {WHISPER_DOWNLOAD}")
+    return path
 
 
 def keep_segments(segments: list[dict]) -> str:
@@ -101,7 +108,7 @@ class Transcriber:
     on quiet audio, so neither is used.
     """
 
-    def __init__(self, model: str, vocab: list[str]):
+    def __init__(self, model: Path, vocab: list[str]):
         self.model = model
         self.vocab = vocab
 
@@ -114,7 +121,7 @@ class Transcriber:
 
         result = mlx_whisper.transcribe(
             str(audio) if isinstance(audio, Path) else audio,
-            path_or_hf_repo=self.model,
+            path_or_hf_repo=str(self.model),
             language="en",
             initial_prompt=self.prompt(),
             condition_on_previous_text=False,

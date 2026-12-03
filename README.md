@@ -7,15 +7,22 @@ Everything runs locally on a Mac with Apple Silicon:
 - **Voice:** Orpheus 3B running in LM Studio.
 - **Speech to text:** Whisper large-v3-turbo through MLX.
 
+Both models are downloaded with LM Studio. LM Studio serves Orpheus; Whisper is loaded straight from LM Studio's models folder, since LM Studio can't run it.
+
 ## Setup
 
 1. Install [uv](https://docs.astral.sh/uv/).
 2. In this folder, run `uv sync`. It installs the Python packages into `.venv/`.
 3. In LM Studio, download `orpheus-3b-0.1-ft`, load it (`lms load orpheus-3b-0.1-ft`), and start the local server. The default address is `http://localhost:1234`.
-4. If the LM Studio server requires an API token, set `LM_API_TOKEN`, or put the token in `~/.config/mock-interview/lmstudio_token`. A `.lmstudio_token` file in the current folder also works.
-5. Give your terminal app microphone access in System Settings > Privacy & Security > Microphone.
+4. Download Whisper (about 1.6 GB) into LM Studio's models folder:
 
-The first run downloads Whisper, about 1.6 GB. If LM Studio has already downloaded `mlx-community/whisper-large-v3-turbo`, the tool uses that copy instead.
+   ```sh
+   lms get https://huggingface.co/mlx-community/whisper-large-v3-turbo
+   ```
+
+   The tool finds the models folder from LM Studio's own settings, so it works if you moved it.
+5. If the LM Studio server requires an API token, set `LM_API_TOKEN`, or put the token in `~/.config/mock-interview/lmstudio_token`. A `.lmstudio_token` file in the current folder also works.
+6. Give your terminal app microphone access in System Settings > Privacy & Security > Microphone.
 
 To have a `mock-interview` command available from any folder, install it as a tool:
 
@@ -85,7 +92,6 @@ Answer out loud after each question. Your words show up in the terminal, and in 
 | `--vocab FILE` | | Extra terms for Whisper, one per line. Can be given more than once |
 | `--model ID` | `orpheus-3b-0.1-ft` | LM Studio model id |
 | `--url URL` | `$LMSTUDIO_URL` or `http://localhost:1234` | LM Studio server |
-| `--whisper PATH` | large-v3-turbo | Whisper model, as a local path or a Hugging Face repo |
 | `--transcribe A.wav B.wav` | | Don't run an interview: transcribe these WAV files and print the text |
 
 ## Configuration
@@ -127,6 +133,7 @@ Generated question audio is cached in `~/.cache/mock-interview/`, keyed by the q
 - **"The microphone recorded silence":** the terminal app doesn't have microphone access, or the wrong input device is selected in System Settings > Sound.
 - **"LM Studio rejected the request: an API token is required":** set `LM_API_TOKEN` or create the token file (see Setup).
 - **Can't reach LM Studio, or the model isn't loaded:** start the server and run `lms load orpheus-3b-0.1-ft`.
+- **"Whisper isn't in LM Studio's models folder":** download it with `lms get https://huggingface.co/mlx-community/whisper-large-v3-turbo`. The error shows the exact folder the tool looked in. `--prepare` doesn't need Whisper.
 - **Names or tech terms are spelled wrong:** Whisper is given a list of terms to expect: a built-in list of common tech terms, plus `vocab` from the config file, plus any `--vocab` files, plus CamelCase words found in the questions. Add the missing terms to `vocab`. Common misspellings that still get through are corrected by `FIXUPS` in `src/mock_interview/stt.py`.
 
 ## Development
